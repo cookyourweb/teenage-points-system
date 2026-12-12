@@ -197,6 +197,95 @@ Firestore ──(cada noche)──▶ Lambda ──▶ S3 ──▶ Glue + Athen
   copia a S3 sin nombres de menores y se consulta con SQL. La analítica **nunca
   toca la base de la app**.
 
+### 4.1 Quién entra en AWS y con qué llave (paso A, 12-dic-2026)
+
+**El problema.** Una cuenta de AWS es una tarjeta de crédito con API. Si
+alguien entra con la identidad equivocada, puede crear servidores caros o
+borrarlo todo. Por eso hay que separar **quién es dueño** de **quién trabaja**.
+
+**Las identidades, de más poder a menos:**
+
+| Identidad | Qué es | Ejemplo de la vida real | Cuándo se usa |
+|---|---|---|---|
+| **Root** (usuario raíz) | El correo con el que se creó la cuenta clásica. Puede todo, incluso cerrarla | La escritura de la casa | Casi nunca. En esta cuenta **no hay un root al que se pueda entrar** |
+| **Builder ID dueño** | Identidad personal de AWS. En la nueva experiencia de *proyectos* (`settings.aws.com`) es la **dueña del proyecto** | La dueña de la casa | Solo para cambios de cuenta (facturación, equipo) |
+| **IAM Identity Center** | El «portal de acceso»: entras y asumes un **rol** con permisos concretos | La llave del portero, que abre lo que toca | **El día a día** |
+| **Rol IAM** | Un sombrero de permisos que se **asume** por un rato; no tiene contraseña | Una tarjeta de visita que caduca | Lo usan la CLI, CloudShell y, en el paso C, GitHub |
+| **Usuario IAM con claves** | Usuario con *access keys* que **no caducan** | Una copia de la llave que alguien pierde | **Nunca** en este proyecto |
+
+**Cómo comprobar quién soy** (lo primero que hay que hacer siempre):
+
+```bash
+aws sts get-caller-identity --query Arn --output text
+# arn:aws:sts::<cuenta>:assumed-role/AccountFullAccessRole/...
+#                       ^^^^^^^^^^^^ es un rol asumido: bien. Si dijera :root, mal.
+```
+
+**Lo que hicimos en el paso A:**
+
+1. **No usar la identidad dueña en el día a día**: se trabaja con un rol.
+2. **MFA en la identidad dueña**: TOTP (Google Authenticator) en el Builder ID.
+   Además, ese Builder ID inicia sesión con Google, y Google tiene la
+   verificación en dos pasos: **la cuenta de Google es la llave de verdad**.
+   Elegimos TOTP en el móvil y no passkey porque funciona desde los dos Mac.
+3. **Una alarma de gasto**: el AWS Budget `teenage-points-5usd`, de 5 $/mes,
+   avisa por correo al 20 % (1 $) y al 80 % (4 $).
+4. **La trampa de los créditos**: por defecto, Budgets **resta los créditos**,
+   así que en una cuenta con créditos el gasto sale siempre 0 $ y los avisos
+   no saltan nunca. Se arregla con `IncludeCredit=false`.
+5. **Lo que frena de verdad el gasto**: Budgets solo **avisa**. La barrera dura
+   es el **plan gratuito**: nunca se pulsa «Plan de actualización». Los *Spend
+   Limits* de los proyectos sí pausan los recursos, pero solo existen en el plan
+   de pago.
+
+**Cómo obtiene llaves la terminal del Mac** (paso B): con `aws login`, que
+reutiliza la sesión de la consola y deja **credenciales temporales** que se
+renuevan solas.
+
+```bash
+aws login --profile teenage --region eu-north-1   # abre el navegador y lo apruebas
+AWS_PROFILE=teenage terraform plan
+```
+
+Por qué no `aws configure sso`: el portal de esta cuenta de proyecto no da
+roles por SSO («User not authorized for this Identity Center instance»).
+Por qué no `aws configure` con *access keys*: son llaves que no caducan.
+
+> Frase: *«I never use the owner identity day to day. I work through an assumed
+> role with short-lived credentials, the owner has MFA, and there are no
+> long-lived access keys anywhere.»*
+
+### 4.2 Terraform y su memoria: el estado (paso B)
+
+**El problema.** Terraform compara **el plano** (los ficheros `.tf`) con **lo
+que existe** en AWS. Para saber «lo que existe» guarda una memoria: el
+**estado**. Si el estado vive solo en un Mac, el otro Mac y GitHub Actions no
+saben qué hay en AWS, y pueden duplicar o romper cosas.
+
+**La solución.** El estado vive en un **bucket de S3** (`infra/bootstrap/`):
+
+| Protección | Por qué |
+|---|---|
+| Versionado | Si el estado se estropea, se vuelve a la versión anterior |
+| Cifrado AES256 (SSE-S3) | Ilegible sin permiso. Gratis; KMS costaría 1 $/mes por clave |
+| Bloqueo de acceso público | Nadie de fuera lo lee |
+| Las versiones viejas se borran a los 90 días | El coste no crece |
+| `prevent_destroy` | Terraform se niega a borrarlo por error |
+| `use_lockfile` (en el backend) | Un candado: nunca escriben dos a la vez |
+
+**El huevo y la gallina.** El bucket del estado lo crea Terraform, pero
+Terraform necesita el bucket para guardar su estado. Por eso `bootstrap/`
+guarda **su propio** estado en local (ignorado en git), y todo lo demás usa el
+bucket.
+
+**El ciclo de siempre**: `fmt` → `validate` → `plan -out=...` → leer el plan
+(`+` crea, `~` cambia, `-` borra) → `apply` **del fichero del plan**, solo con
+un sí.
+
+> Frase: *«State lives in a versioned, encrypted, private S3 bucket with
+> lockfile locking. I always apply a saved plan, so what runs is exactly what
+> was reviewed.»*
+
 ---
 
 ## 5. Conceptos sueltos (se van sumando)

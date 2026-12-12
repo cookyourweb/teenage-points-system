@@ -27,3 +27,27 @@ apoya en algo que hice en este proyecto. Las decisiones están en `docs/adr/`.
 > The owner identity has MFA: a TOTP app on my phone, which works from any
 > computer. It also signs in through Google, which has 2-step verification.
 > The owner identity is only for account-level changes.
+
+## Paso B — Estado remoto de Terraform
+
+**1. Where do you keep your Terraform state, and why not in git?**
+
+> In a dedicated S3 bucket: versioned, encrypted with SSE-S3, and with public
+> access blocked. Never in git. The state can hold sensitive values and
+> resource IDs, and two people pushing state would overwrite each other. The
+> bucket name has a random suffix and lives in an ignored `backend.hcl`, so the
+> public repo doesn't reveal my account.
+
+**2. How do you prevent two runs from corrupting the state?**
+
+> State locking. Since Terraform 1.10 the S3 backend has native locking with
+> `use_lockfile = true`: it writes a `.tflock` object next to the state, so a
+> second run waits or fails. Before that you needed a DynamoDB table. Now it's
+> one less piece to pay for and maintain.
+
+**3. The state bucket is created by Terraform, but Terraform needs the bucket. How?**
+
+> It's a bootstrap. A tiny config creates only the bucket, using local state.
+> Then I add the S3 backend and run `terraform init -migrate-state`, so the
+> bootstrap's own state moves into the bucket it created. After that, `plan`
+> says "No changes", and nothing lives only on my laptop.

@@ -56,3 +56,22 @@ resource "aws_s3_bucket_lifecycle_configuration" "estado" {
 
   depends_on = [aws_s3_bucket_versioning.estado]
 }
+
+# Solo HTTPS: cualquier petición sin TLS se deniega.
+resource "aws_s3_bucket_policy" "estado" {
+  bucket = aws_s3_bucket.estado.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "SoloTLS"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.estado.arn, "${aws_s3_bucket.estado.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+
+  depends_on = [aws_s3_bucket_public_access_block.estado]
+}

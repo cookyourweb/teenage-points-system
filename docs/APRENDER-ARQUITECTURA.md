@@ -286,6 +286,37 @@ un sí.
 > lockfile locking. I always apply a saved plan, so what runs is exactly what
 > was reviewed.»*
 
+### 4.3 GitHub Actions entra en AWS sin llave guardada: OIDC (paso C)
+
+**El problema.** Para desplegar, GitHub Actions tiene que entrar en AWS. Lo
+viejo era guardar una *access key* en los secrets: una llave que **no caduca**.
+Si se filtra, entra cualquiera hasta que alguien se dé cuenta.
+
+**La solución, como una pulsera de festival.** En la puerta no te dan una llave
+del recinto: te ponen una pulsera que vale **por hoy** y **solo para tu zona**.
+
+1. Cada vez que corre un workflow, GitHub le da un **token firmado** que dice
+   «soy el repo `cookyourweb/teenage-points-system`, rama `develop`». Ese dato
+   va en el campo `sub`.
+2. AWS comprueba la firma con el **proveedor OIDC**: la boletería que reconoce
+   las pulseras de GitHub.
+3. Si el `sub` coincide **exacto** con la **política de confianza** del rol, AWS
+   entrega credenciales que duran **una hora**.
+
+| Pieza (`infra/github-oidc/`) | Qué hace |
+|---|---|
+| `aws_iam_openid_connect_provider` | AWS confía en los tokens de GitHub |
+| `aws_iam_role` + confianza | Quién puede ponerse el rol: este repo, rama `develop`, `StringEquals` |
+| 0 políticas de permisos | Hoy solo puede decir «quién soy». Cada paso suma lo justo |
+| Secret `AWS_ROLE_ARN` | Qué rol pedir. No es una llave: sin token firmado no sirve |
+
+**El error clásico**: copiar `StringLike` con `repo:mi-repo:*`. Así entra
+cualquier rama o PR del repo. Hay un test que lo prohíbe.
+
+> Frase: *«CI authenticates to AWS with GitHub's OIDC token: short-lived
+> credentials, a trust policy pinned to one repo and branch, no long-lived keys
+> anywhere.»*
+
 ---
 
 ## 5. Conceptos sueltos (se van sumando)

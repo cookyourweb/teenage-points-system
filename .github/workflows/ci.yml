@@ -92,6 +92,16 @@ jobs:
           java-version: "17"
           cache: maven
 
+      # cache: maven solo guarda ~/.m2/repository (dependencias). El wrapper
+      # only-script descarga Maven mismo a ~/.m2/wrapper en cada corrida, y esa
+      # descarga desde Maven Central es la que falló al azar (wget: Failed to
+      # fetch apache-maven-3.9.16-bin.zip). Se cachea por la versión del wrapper.
+      - name: Caché de la distribución de Maven
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
       # --batch-mode para sin colores ni banners; --no-transfer-progress para
       # no llenar el log con el progreso de descargas que cachea setup-java.
       - name: Tests

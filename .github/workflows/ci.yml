@@ -158,12 +158,16 @@ jobs:
 
   # Infra: Terraform sin tocar AWS. -backend=false no lee el estado remoto y los
   # tests usan mock_provider, así que no hacen falta credenciales.
+  # Un solo job que recorre cada módulo: una matriz cambiaría el nombre del
+  # check obligatorio del ruleset.
   infra:
     name: Infra (fmt → validate → terraform test)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: infra/bootstrap
+        working-directory: infra
+    env:
+      MODULOS: bootstrap github-oidc
     steps:
       - uses: actions/checkout@v4
 
@@ -176,10 +180,10 @@ jobs:
         run: terraform fmt -check -recursive
 
       - name: Init (sin backend)
-        run: terraform init -backend=false -input=false
+        run: for m in $MODULOS; do terraform -chdir="$m" init -backend=false -input=false; done
 
       - name: Validate
-        run: terraform validate
+        run: for m in $MODULOS; do terraform -chdir="$m" validate; done
 
       - name: Tests (mock_provider, sin AWS)
-        run: terraform test
+        run: for m in $MODULOS; do echo "== $m"; terraform -chdir="$m" test; done

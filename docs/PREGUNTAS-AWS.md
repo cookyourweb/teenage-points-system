@@ -51,3 +51,27 @@ apoya en algo que hice en este proyecto. Las decisiones están en `docs/adr/`.
 > Then I add the S3 backend and run `terraform init -migrate-state`, so the
 > bootstrap's own state moves into the bucket it created. After that, `plan`
 > says "No changes", and nothing lives only on my laptop.
+
+## Paso C — GitHub Actions con OIDC
+
+**1. How does your CI authenticate to AWS?**
+
+> With OIDC, with no stored access keys. On every run GitHub issues a signed
+> token that says which repo and branch it comes from. An IAM OIDC provider
+> verifies it, and the role's trust policy only accepts my repo's `develop`
+> branch. STS gives back credentials that last one hour. Nothing long-lived
+> exists, so there is nothing to leak or rotate.
+
+**2. What's the most common mistake in that trust policy?**
+
+> Using `StringLike` with `repo:owner/repo:*`. It looks scoped, but any branch,
+> pull request or environment of the repo can then assume the role. I use
+> `StringEquals` on the exact `sub` and the `aud` (`sts.amazonaws.com`). There is
+> a `terraform test` that fails if a wildcard or `StringLike` ever comes back.
+
+**3. If the role ARN isn't a secret, why store it as one?**
+
+> It isn't a credential: without a token signed by GitHub, the ARN is useless.
+> But it contains the account ID, and the repo and its logs are public. As a
+> secret it stays out of the code and GitHub masks it in logs. The workflow
+> also prints only the role name, not the full ARN.

@@ -1,0 +1,3 @@
+# Copiar a backend.hcl (ignorado en git) con el nombre real del bucket.
+# Se obtiene con: terraform output -raw nombre_bucket
+bucket = "teenage-points-tfstate-XXXXXXXX"

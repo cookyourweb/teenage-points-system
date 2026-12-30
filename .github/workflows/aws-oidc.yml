@@ -1,0 +1,31 @@
+# Verifica que GitHub Actions entra en AWS por OIDC, sin claves guardadas.
+# El rol solo confía en la rama develop de este repo (infra/github-oidc/main.tf):
+# por eso no corre en pull_request, cuyo token trae otro "sub" y AWS lo rechaza.
+name: AWS OIDC (verificación)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - "infra/github-oidc/**"
+      - ".github/workflows/aws-oidc.yml"
+
+permissions:
+  id-token: write # pedirle a GitHub el token OIDC firmado
+  contents: read
+
+jobs:
+  quien-soy:
+    name: AWS sts get-caller-identity (OIDC)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Credenciales temporales por OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-north-1
+
+      # Solo el nombre del rol: el ARN completo lleva el Account ID y el log es público.
+      - name: Quién soy en AWS
+        run: aws sts get-caller-identity --query Arn --output text | cut -d/ -f2

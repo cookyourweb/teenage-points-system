@@ -1,0 +1,8 @@
+# Terraform: el estado y las variables locales nunca van al repo (es público)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+backend.hcl
+crash.log

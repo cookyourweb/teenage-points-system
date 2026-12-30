@@ -214,7 +214,6 @@ de una tarea podría moverla a la suya.
 | [DESIGN-SYSTEM-PROPUESTA.md](docs/DESIGN-SYSTEM-PROPUESTA.md) | el diagnóstico del que salió el sistema |
 | [AUDITORIA-ACCESIBILIDAD.md](docs/AUDITORIA-ACCESIBILIDAD.md) | 54 hallazgos WCAG 2.2 y su estado |
 | [MODELO-DE-ROLES.md](docs/MODELO-DE-ROLES.md) | el modelo de permisos y por qué hay que cambiarlo |
-| [PENDIENTES-ADMIN.md](docs/PENDIENTES-ADMIN.md) | pendientes del rol de administrador |
 | [TODO-UI.md](docs/TODO-UI.md) | plan de mejoras de interfaz |
 
 ---

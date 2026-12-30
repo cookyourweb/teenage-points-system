@@ -218,11 +218,11 @@ tests **antes** de publicar.
 |---|---|
 | [LEVANTAR-EN-LOCAL.md](./LEVANTAR-EN-LOCAL.md) | las tres piezas y sus trampas |
 | [MODELO-DE-ROLES.md](./MODELO-DE-ROLES.md) | por qué el rol actual no da para lo que hace falta |
-| [PENDIENTES-ADMIN.md](./PENDIENTES-ADMIN.md) | el agujero de propiedad entre familias |
 | [DESIGN-SYSTEM-PROPUESTA.md](./DESIGN-SYSTEM-PROPUESTA.md) | el diagnóstico del que salió todo |
 | [AUDITORIA-ACCESIBILIDAD.md](./AUDITORIA-ACCESIBILIDAD.md) | los 54 hallazgos y su estado |
 | [MIGRACION-A-JAVA.md](./MIGRACION-A-JAVA.md) | el plan de salida de Firebase |
 
-Lo más urgente de todo eso: **nadie comprueba de qué familia eres**. Cambiando
-el identificador de la URL se entra en los puntos de otra familia, y no solo a
-mirar. Está en `PENDIENTES-ADMIN.md`, punto 3-bis.
+**Ya resuelto:** cada usuario solo ve y cambia los datos de su familia, y solo un
+administrador edita las FAQs. Lo comprueban dos capas: las guardas de ruta del
+navegador (`RutaDeMiFamilia`, `RutaSoloAdmin`, con tests) y, la que protege de
+verdad, `firestore.rules`, que deniega por defecto.
